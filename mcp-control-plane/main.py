@@ -8,7 +8,7 @@ app = FastAPI(title="MCP Control Plane", version="1.0.0")
 registered_models = {}
 
 DEFAULT_NAMESPACE = os.getenv("NAMESPACE", "mcp-platform")
-AWS_REGION        = os.getenv("AWS_REGION", "ap-northeast-1")
+AWS_REGION        = os.getenv("AWS_REGION", "ap-southeast-2")
 CLUSTER_NAME      = os.getenv("CLUSTER_NAME", "mcp-platform-dev")
 
 
