@@ -101,6 +101,30 @@ def get_eks_info():
         }
 
 
+# ── Why a pod is unhealthy ────────────────────────────────────
+def pod_health(p):
+    statuses = p.status.container_statuses or []
+    ready = bool(statuses) and all(cs.ready for cs in statuses)
+    reason, message = None, None
+    for cs in statuses:
+        state = cs.state
+        problem = state and (state.waiting or state.terminated)
+        if not cs.ready and problem:
+            reason, message = problem.reason, problem.message
+            last = cs.last_state.terminated if cs.last_state else None
+            if last:
+                message = f"{message or ''} (last exit: {last.reason}, code {last.exit_code})".strip()
+            break
+    if not reason:
+        # not scheduled yet: the scheduler explains why in the pod conditions
+        for c in (p.status.conditions or []):
+            if c.type == "PodScheduled" and c.status == "False":
+                reason, message = c.reason, c.message
+    if not reason and not ready and p.status.phase == "Running":
+        reason, message = "NotReady", "Container is running but not passing its readiness check"
+    return {"ready": ready, "reason": reason, "message": (message or "")[:300] or None}
+
+
 # ── Pod info (K8s API) ────────────────────────────────────────
 def get_pods(namespace: str):
     try:
@@ -114,6 +138,7 @@ def get_pods(namespace: str):
                 "name":      p.metadata.name,
                 "service":   p.metadata.labels.get("app", "unknown"),
                 "status":    p.status.phase or "Unknown",
+                **pod_health(p),
                 "namespace": p.metadata.namespace,
                 "restarts":  sum(
                     cs.restart_count

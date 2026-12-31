@@ -29,7 +29,7 @@ const MCP_TOOLS = [
     type: 'function',
     function: {
       name: 'get_cluster_status',
-      description: 'Get live Kubernetes cluster status: pods, nodes, resource usage.',
+      description: 'Get live Kubernetes cluster status: pods, nodes, resource usage. Each pod has ready, reason and message fields: use reason (e.g. ImagePullBackOff, CrashLoopBackOff) to diagnose, not status alone.',
       parameters: {
         type: 'object',
         properties: {
