@@ -6,7 +6,10 @@ import os
 
 app = FastAPI(title="Recommendation Engine", version="1.0.0")
 
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+client = OpenAI(
+    api_key=os.getenv("OPENAI_API_KEY"),  # holds the Groq key (gsk_...)
+    base_url=os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
+)
 
 
 class RecommendationRequest(BaseModel):
@@ -32,7 +35,7 @@ Based on this user's history and context, provide {req.limit} personalized recom
 Return as a JSON array with fields: id, title, reason, score (0-1)."""
 
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="openai/gpt-oss-120b",
         max_tokens=1024,
         messages=[{"role": "user", "content": prompt}],
     )
@@ -45,7 +48,7 @@ Return as a JSON array with fields: id, title, reason, score (0-1)."""
 @app.post("/similar/{item_id}")
 def similar_items(item_id: str, limit: int = 5):
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="openai/gpt-oss-120b",
         max_tokens=512,
         messages=[{
             "role": "user",

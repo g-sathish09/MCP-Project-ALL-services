@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import api from '../api'
 import { useToast } from '../context/ToastContext'
 
-// MCP tool definitions – these let OpenAI decide when to call platform APIs
+// MCP tool definitions – these let Groq decide when to call platform APIs
 const MCP_TOOLS = [
   {
     type: 'function',
@@ -117,13 +117,13 @@ function now() {
 }
 
 export default function Chatbot() {
-  const [apiKey, setApiKey] = useState(() => localStorage.getItem('openai_api_key') || '')
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('groq_api_key') || '')
   const [keyInput, setKeyInput] = useState('')
-  const [showKeyForm, setShowKeyForm] = useState(!localStorage.getItem('openai_api_key'))
+  const [showKeyForm, setShowKeyForm] = useState(!localStorage.getItem('groq_api_key'))
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: "Hi! I'm your MCP Chatbot powered by OpenAI. I have direct access to your platform's data — products, users, cluster status, models, and payments. Ask me anything!",
+      content: "Hi! I'm your MCP Chatbot powered by Groq. I have direct access to your platform's data — products, users, cluster status, models, and payments. Ask me anything!",
       time: now(),
       isInitial: true,
     }
@@ -140,11 +140,11 @@ export default function Chatbot() {
 
   const saveKey = () => {
     const k = keyInput.trim()
-    if (!k.startsWith('sk-')) {
-      showToast('Invalid API key — must start with sk-', 'error')
+    if (!k.startsWith('gsk_')) {
+      showToast('Invalid API key — must start with gsk_', 'error')
       return
     }
-    localStorage.setItem('openai_api_key', k)
+    localStorage.setItem('groq_api_key', k)
     setApiKey(k)
     setShowKeyForm(false)
     setKeyInput('')
@@ -152,7 +152,7 @@ export default function Chatbot() {
   }
 
   const clearKey = () => {
-    localStorage.removeItem('openai_api_key')
+    localStorage.removeItem('groq_api_key')
     setApiKey('')
     setShowKeyForm(true)
     showToast('API key removed', 'info')
@@ -161,7 +161,7 @@ export default function Chatbot() {
   const send = async () => {
     const text = input.trim()
     if (!text) return
-    if (!apiKey) { showToast('Please set your OpenAI API key first', 'error'); return }
+    if (!apiKey) { showToast('Please set your Groq API key first', 'error'); return }
 
     setInput('')
     const userMsg = { role: 'user', content: text, time: now() }
@@ -169,7 +169,7 @@ export default function Chatbot() {
     setTyping(true)
     setToolActivity(null)
 
-    // Build conversation history for OpenAI (exclude display-only fields)
+    // Build conversation history for Groq (exclude display-only fields)
     const history = messages
       .filter(m => !m.isInitial)
       .map(m => ({ role: m.role, content: m.content }))
@@ -179,7 +179,7 @@ export default function Chatbot() {
       const finalReply = await runWithTools(apiKey, history, setToolActivity)
       setMessages(prev => [...prev, { role: 'assistant', content: finalReply, time: now() }])
     } catch (err) {
-      const msg = err.message || 'OpenAI request failed'
+      const msg = err.message || 'Groq request failed'
       setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${msg}`, time: now() }])
     } finally {
       setTyping(false)
@@ -204,7 +204,7 @@ export default function Chatbot() {
           <span style={{ fontSize: 20 }}>🤖</span>
           <div>
             <div style={{ fontSize: 14, fontWeight: 700 }}>MCP Chatbot</div>
-            <div style={{ fontSize: 11, color: 'var(--muted)' }}>OpenAI · MCP Tool-Calling Client</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)' }}>Groq · MCP Tool-Calling Client</div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -232,11 +232,11 @@ export default function Chatbot() {
           animation: 'fadeIn .2s ease',
         }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-            Enter your OpenAI API Key
+            Enter your Groq API Key
           </div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
             Your key is stored only in your browser's localStorage and is never sent to our servers.
-            It's used directly to call the OpenAI API from your browser.
+            It's used directly to call the Groq API from your browser.
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <input
@@ -244,7 +244,7 @@ export default function Chatbot() {
               value={keyInput}
               onChange={e => setKeyInput(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && saveKey()}
-              placeholder="sk-..."
+              placeholder="gsk_..."
               style={{
                 flex: 1, background: 'var(--card2)', border: '1px solid var(--border)',
                 borderRadius: 8, padding: '8px 12px', color: 'var(--text)', fontSize: 13, outline: 'none',
@@ -287,7 +287,7 @@ export default function Chatbot() {
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKey}
           rows={1}
-          placeholder={apiKey ? 'Ask anything — I can query products, users, cluster, models…' : 'Set your OpenAI API key above to start chatting'}
+          placeholder={apiKey ? 'Ask anything — I can query products, users, cluster, models…' : 'Set your Groq API key above to start chatting'}
           disabled={!apiKey || typing}
           style={{
             flex: 1, background: 'var(--card)', border: '1px solid var(--border)',
@@ -314,7 +314,7 @@ export default function Chatbot() {
   )
 }
 
-// ── OpenAI tool-calling loop ──────────────────────────────────────────────────
+// ── Groq tool-calling loop ──────────────────────────────────────────────────
 
 async function runWithTools(apiKey, messages, setToolActivity) {
   const SYSTEM = `You are an intelligent assistant for the MCP Platform — a cloud-native microservices platform on Kubernetes.
@@ -326,14 +326,14 @@ For general questions, answer from your knowledge. Always be concise and helpful
   // Loop up to 5 rounds to handle chained tool calls
   for (let round = 0; round < 5; round++) {
     const body = {
-      model: 'gpt-4o-mini',
+      model: 'openai/gpt-oss-120b',
       messages: msgs,
       tools: MCP_TOOLS,
       tool_choice: 'auto',
-      max_tokens: 1024,
+      max_tokens: 2048,
     }
 
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -344,7 +344,7 @@ For general questions, answer from your knowledge. Always be concise and helpful
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
-      throw new Error(err.error?.message || `OpenAI API error ${res.status}`)
+      throw new Error(err.error?.message || `Groq API error ${res.status}`)
     }
 
     const data = await res.json()
@@ -357,7 +357,7 @@ For general questions, answer from your knowledge. Always be concise and helpful
     }
 
     // Process tool calls
-    msgs.push(assistantMsg)
+    msgs.push({ role: 'assistant', content: assistantMsg.content, tool_calls: assistantMsg.tool_calls })
 
     for (const tc of assistantMsg.tool_calls) {
       const name = tc.function.name

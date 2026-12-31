@@ -5,12 +5,13 @@ from openai import OpenAI
 import os
 import httpx
 import json
-import request
-import flask_cors
 
 app = FastAPI(title="AI Assistant Service", version="2.0.0")
 
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+client = OpenAI(
+    api_key=os.getenv("OPENAI_API_KEY"),  # holds the Groq key (gsk_...)
+    base_url=os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
+)
 
 CONTROL_PLANE_URL   = os.getenv("MCP_CONTROL_PLANE_URL",     "http://mcp-control-plane:8008")
 PRODUCT_SERVICE_URL = os.getenv("PRODUCT_SERVICE_URL",       "http://product-service:8005")
@@ -173,7 +174,7 @@ def chat(req: ChatRequest):
     # Tool-calling loop (max 5 rounds)
     for _ in range(5):
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="openai/gpt-oss-120b",
             max_tokens=req.max_tokens,
             messages=msgs,
             tools=MCP_TOOLS,
@@ -197,7 +198,8 @@ def chat(req: ChatRequest):
             }
 
         # Execute tool calls
-        msgs.append(msg)
+        msgs.append({"role": "assistant", "content": msg.content,
+                     "tool_calls": [t.model_dump() for t in msg.tool_calls]})
         for tc in msg.tool_calls:
             args = {}
             try:
@@ -225,7 +227,7 @@ def chat(req: ChatRequest):
 @app.post("/summarize")
 def summarize(text: str, max_tokens: int = 512):
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="openai/gpt-oss-120b",
         max_tokens=max_tokens,
         messages=[{"role": "user", "content": f"Summarize the following:\n\n{text}"}],
     )

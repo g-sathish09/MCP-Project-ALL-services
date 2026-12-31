@@ -6,7 +6,10 @@ import os
 
 app = FastAPI(title="Model Service", version="1.0.0")
 
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+client = OpenAI(
+    api_key=os.getenv("OPENAI_API_KEY"),  # holds the Groq key (gsk_...)
+    base_url=os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
+)
 
 
 class InferenceRequest(BaseModel):
@@ -24,9 +27,10 @@ class InferenceResponse(BaseModel):
 
 
 MODEL_MAP = {
-    "gpt-4o":        "gpt-4o",
-    "gpt-4o-mini":   "gpt-4o-mini",
-    "gpt-4-turbo":   "gpt-4-turbo",
+    # old IDs are kept so the existing UI keeps working
+    "gpt-4o":        "openai/gpt-oss-120b",
+    "gpt-4o-mini":   "openai/gpt-oss-20b",
+    "gpt-4-turbo":   "openai/gpt-oss-120b",
 }
 
 
